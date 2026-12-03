@@ -1,6 +1,6 @@
 ## Introduction
 
-Each tsv file contains E-FTMap and vina scores obtained from the benchmarking virtual screening calculations reported in thepaper.
+Each tsv file contains E-FTMap and vina scores obtained from the benchmarking virtual screening calculations reported in the paper.
 
 Each column denotes the following:
 
