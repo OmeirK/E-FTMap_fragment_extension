@@ -1,8 +1,19 @@
-## Introduction
+## E-FTMap Fragment Extension
 
+
+<p align="center">
+   <img alt="TOC Figure" src="example_data/TOC_FIGURE.png"\>
+</p>
+   
    This repository contains the code for guiding fragment expansion using results from the 
    [E-FTMap web server](https://eftmap.bu.edu/). The protocol is designed to screen the 
    Enamine REAL library by default, however any custom chemical database can be used.
+
+   In this README, we walk through installing the required packages, and running the 
+   pipeline on a small sample dataset.
+
+   Virtual screening scores from the 7 benchmark systems detailed in the E-FTMap
+   Fragment Extension publication can be viewed in ```benchmark_set_screening_scores/```
 
 ## Installation
    
@@ -31,11 +42,13 @@
 
 ## Running the 2D Screen
 
-   To run 2D filtering run the following command:
+   To run 2D filtering stage on our example data, run the following command:
+
    ```
-   python3 01_2d_screening/01_2d_stage_1.py -l=example_data/dyrk1a_smarts.txt -o=results_2d_hits -db=/path/to/enamine/installation
+   python3 01_2d_screening/01_2d_stage_1.py -l=example_data/dyrk1a_smarts.txt -o=out-test -db=example_data/
    ```
-   Based on the number of SMARTS patterns provided, the 2D screen will take 2-4 days on a single CPU.
+
+   In our benchmarks on an an Intel Xeon E5-2680-v4 (14 cores/28 threads), this calculation takes ~34 hours to complete for the 6.4 billion compound Enamine REAL library..
 
 
 ## Processing the 2D Screen
@@ -43,12 +56,16 @@
    Typically, we recommend filtering 2D hits on the basis of their size and flexibility to control the size and complexity of extended moities.
    This step not only reduces the size of the 2D hits that need to be advanced to the more computationally expensive 3D stage, but also ensures that highly flexible ligands will not be modeled. In the context of template-based docking, large numbers of rotatable bonds can increase both computational cost and the likelihood of producing incorrect results.
    
-   In this example, we will sort hits to contain compounds with 0-25 heavy atoms and up to 2 new rotatble bonds:
+   For the sake of this example, we will sort hits to contain compounds with 0-25 heavy atoms and up to 5 new rotatble bonds. 
+   <b>NOTE</b>: In an prospective application, we recommend limiting the number of new rotatable bonds to 2:
    ```
-   python3 01_2d_screening/util01_Py_collect_2d_screen_stats_v2.py -s=results_2d_hits/anchor_1/2d_stage_1.txt -od=sorted_2d_hits_anchor_1
-   python3 01_2d_screening/util02_Py_collect_hit_subset_v2.py -m=example_data/7A4R_A_aligned_QY8_501.mol -sd=sorted_2d_hits_anchor_1 -o=filtered_hits_0-25HAC_2nb.tsv -nb 2 -maxhac 25 -minhac 0
+   python3 01_2d_screening/util01_Py_collect_2d_screen_stats_v2.py -s=out-test/anchor_1/2d_stage_1.txt -od=out-test/anchor_1_sorted_2d_hits/
    ```
-
+   
+   ```
+   python3 01_2d_screening/util02_Py_collect_hit_subset_v2.py -m=example_data/docking_ligs/7A4R_A_aligned_QY8_501.mol -sd=out-test/anchor_1_sorted_2d_hits/ -o=out-test/anchor_1/2d_stage_1_filtered.tsv -nb=5 -maxhac 25 -minhac 0
+   ```
+   
 ## Running 3D filtering
    
    After selecting a subset of 2D hits to advance, we can run 3D filtering to identify ligands that fit within the receptor pocket.
@@ -60,6 +77,98 @@
 
    Then, run the 3D filtering code using the following command:
    ```
-   python3 02_3d_filtering/02_Py_run_3d_placement_v3_norandcoord.py -f=filtered_hits_0-25HAC_2nb.tsv -r=example_data/7A4R_A_rec.pdb -l=example_data/7A4R_A_aligned_QY8_501.mol -od=anchor_1_3d_hits -cpu=1
+   python3 02_3d_filtering/02_Py_run_3d_placement_v3_norandcoord.py -f=out-test/anchor_1/2d_stage_1_filtered.tsv -rd=example_data/docking_recs/ -ld=example_data/docking_ligs/ -od=out-test/3d_stage_anchor_1 -cpu=N_CPU -cpj=N_CPJ
    ```
 
+   Set ```N_CPU``` to match the number of available CPUs on your machine. Set ```N_CPJ``` to a desired number of CPUs to use per compound for conformer generation calculations.
+
+   Output poses are saved as sdf files in the following format:
+   ```
+   out-test/3d_stage_anchor_1/
+        ├── Z1617943303_7A4R_A_rec.7A4R_A_aligned_QY8_501.0.sdf
+        ├── Z1618296285_7A4R_A_rec.7A4R_A_aligned_QY8_501.0.sdf
+        ├── Z1623890407_7A4R_A_rec.7A4R_A_aligned_QY8_501.0.sdf
+        ├── Z1675335625_7A4R_A_rec.7A4R_A_aligned_QY8_501.0.sdf
+        └── Z2206287539_7A4R_A_rec.7A4R_A_aligned_QY8_501.0.sdf
+   ```
+
+   Output files are named in the following format: ```{Enamine_ID}_{receptor_pdb_name}.{template_ligand_name}.{smarts_mapping}.sdf```
+
+   In the file name, the following naming scheme is applied:
+   1) ```Enamine_ID```: The compound ID of the docked molecule
+   2) ```receptor_pdb_name```: The basename of the pdb file the compound was docked to
+   3) ```template_ligand_name```: The basename of the mol file used to anchor template-based docking
+   4) ```smarts_mapping```: The ID number for the SMARTS pattern mapping used for docking. This is utilized when multiple approaches exist for anchoring the query compound to the template ligand.
+
+   Currently, the code supports the use of multiple receptor structures and multiple template ligands as inputs. However, the compute time of the 3D filtering stage will increase significantly.
+
+## Scoring 3D poses
+
+   ### Generating 3D pose scores
+
+   After 3D poses are generated from the 3D filtering stage, we can score them on the basis of their E-FTMap pharmacophore overlap.
+
+   To score our example data, run the following command:
+   ```
+   python3 03_E-FTMap_scoring/01_Py_calculate_eftmap_score_v8.py -p=example_data/7A4R_A_aligned_pharm.pdb -sd=out-test/3d_stage_anchor_1/ -o=out-test/eftmap_scores -cpu N_CPUS
+   ```
+
+   This will save a score file for each sdf in the given ```-sd``` directory:
+   ```
+   out-test/eftmap_scores/
+        ├── eftmap_scores_0.tsv
+        ├── eftmap_scores_1.tsv
+        ├── eftmap_scores_2.tsv
+        ├── eftmap_scores_3.tsv
+        └── eftmap_scores_4.tsv
+   ```
+
+
+   #### (Optional) Consolidating output files
+
+   Optionally, if you want to consolidate your score files, run the following command to
+   merge score sdf files prior to scoring:
+   ```
+   python3 03_E-FTMap_scoring/00_Py_combine_sdf_files_v4.py -d=out-test/3d_stage_anchor_1/ -od=out-test/combined_sdfs
+   ```
+
+   Then score the results by pointing to ```-sd``` to ```out-test/combined_sdfs```
+
+
+   ### Comipile all scores and psoes
+
+   Once all sdf files have been scored, compile the final results. In this stage, the top score for a given ```Enamine_ID``` is saved to the results tsv. Additionally, an sdf file with poses for the top N scoring hits are saved.
+
+   ```
+   python3 03_E-FTMap_scoring/02_Py_rank_ligands_by_score_v3.py -sd=out-test/eftmap_scores/ -op=ranked_hits -n=100 -od=out-test/compiled_results
+   ```
+
+   Results are saved in the following format:
+   ```
+   out-test/compiled_results
+        ├── ranked_hits_score_list.tsv
+        └── ranked_hits_top100_mols.sdf
+   ```
+
+   The final score file ```ranked_hits_score_list.tsv``` contains the following columns:
+   1. ```Lig_Name```: Compound ID of the docked ligand   
+   2. ```Mol_Idx```: The index of the pose in ```Origin_File```
+   3. ```Mol_Smi```: SMILES string
+   4. ```Total```: E-FTMap overlap score
+   5. ```Total_LE```: The "ligand efficiency", calculated as the E-FTMap Score/(Num Lig Atoms)
+   6. ```Acceptor```: E-FTMap score contribution from Acceptor ACS overlap
+   7. ```Donor```: E-FTMap score contribution from Donor ACS overlap
+   8. ```Apolar```: E-FTMap score contribution from Apolar ACS overlap
+   9. ```Aromatic```: E-FTMap score contribution from Aromatic ACS overlap
+   10. ```Halogen```: E-FTMap score contribution from Halogen ACS overlap
+   11. ```Overlapping_ACSs```: List of ACSs in the E-FTMap pharmacophore that the pose overlaps with
+   12. ```Origin_File```: Path to the file from which the pose originated
+
+   The poses sorted by E-FTMap score (```Total```) are stored in ```ranked_hits_top100_mols.sdf```
+
+   #### Extracting a different subset of poses
+
+   If you wish to generate a new sdf file without creating a new score_list, the provided utility script can be used:
+   ```
+   python3 03_E-FTMap_scoring/util_Py_extract_poses.py -es=out-test/compiled_results/ranked_hits_score_list.tsv -n=2 -o=top2_poses.sdf
+   ```
