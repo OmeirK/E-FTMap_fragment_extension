@@ -4,12 +4,16 @@
 <p align="center">
    <img alt="TOC Figure" src="example_data/TOC_FIGURE.png"\>
 </p>
-
-## Introduction
-
+   
    This repository contains the code for guiding fragment expansion using results from the 
    [E-FTMap web server](https://eftmap.bu.edu/). The protocol is designed to screen the 
    Enamine REAL library by default, however any custom chemical database can be used.
+
+   In this README, we walk through installing the required packages, and running the 
+   pipeline on a small sample dataset.
+
+   Virtual screening scores from the 7 benchmark systems detailed in the E-FTMap
+   Fragment Extension publication can be viewed in ```benchmark_set_screening_scores/```
 
 ## Installation
    
