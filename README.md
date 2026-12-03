@@ -1,3 +1,10 @@
+## E-FTMap Fragment Extension
+
+
+<p align="center">
+   <img alt="TOC Figure" src="example_data/TOC_FIGURE.tiff"\>
+</p>
+
 ## Introduction
 
    This repository contains the code for guiding fragment expansion using results from the 
