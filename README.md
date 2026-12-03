@@ -2,7 +2,7 @@
 
 
 <p align="center">
-   <img alt="TOC Figure" src="example_data/TOC_FIGURE.tiff"\>
+   <img alt="TOC Figure" src="example_data/TOC_FIGURE.png"\>
 </p>
 
 ## Introduction
