@@ -24,7 +24,7 @@ cpu_count = mp.cpu_count() - 1
 
 
 parser = argparse.ArgumentParser()
-parser.add_argument('--smarts_list', '-l', help='A file containing smarts patterns to use in the 2D screen. Only one SMARTS pattern must be writte on each line. Substructure hits from the smarts pattern on the first line will be saved to a folder called {out_dir}/anchor_1/2d_stage.txt')
+parser.add_argument('--smarts_list', '-l', help='A file containing smarts patterns to use in the 2D screen. Only one SMARTS pattern must be written on each line. Substructure hits from the smarts pattern on the first line will be saved to a folder called {out_dir}/anchor_1/2d_stage.txt')
 parser.add_argument('--out_dir', '-o', help='Name of the directory where outputs will be stored (default = ./results_2d_screen)', default='results_2d_screen/')
 parser.add_argument('--enamine_db', '-db', help='Path to the directory where enamine cxsmiles files are stored. The code requires that .cxsmiles files are tab-separated. Where the SMILES string of a compound is in the first column, and the compoundID is in the second column')
 

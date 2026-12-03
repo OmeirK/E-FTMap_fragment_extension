@@ -17,10 +17,10 @@ from rdkit import Chem
 
 parser = argparse.ArgumentParser()
 
-#parser.add_argument('--eftmap_score_tsv', '-s', help='A .tsv file containing E-FTMap scores for compounds')
 parser.add_argument('--eftmap_score_tsv_dir', '-sd', help='A directory containing .tsv files with E-FTMap scores for compounds')
 parser.add_argument('--out_prefix', '-op', help='A prefix to add before the names of output files (default = ranked)', default='ranked')
 parser.add_argument('--n_ligands', '-n', help='Specify the number of top ranked ligands to save to an SDF file (default = 100)', default=100, type=int)
+parser.add_argument('--outdir', '-od', help='Path to directory where output score tsv and ligand sdf will be stored (default = ./)', default='./')
 
 args = parser.parse_args()
 
@@ -60,6 +60,9 @@ def read_tsv(tsv_file, data_dict = {}):
     return data_dict, header
 
 def main():
+    
+    os.makedirs(args.outdir, exist_ok=True)
+
     # Save sorted data as an sdf file
     score_data = {}
     tsv_files = os.listdir(args.eftmap_score_tsv_dir)
@@ -72,11 +75,11 @@ def main():
     # Sort the data by score, from greatest to least
     score_data = dict(sorted(score_data.items(), key=lambda k_v: k_v[1]['score'], reverse=True))
 
-    fo = open(f'{args.out_prefix}_score_list.tsv', 'w')
+    fo = open(f'{args.outdir}/{args.out_prefix}_score_list.tsv', 'w')
     fo.write(header)
 
     n = 0 # Log number of ligands saved to an sdf file
-    with Chem.SDWriter(f'{args.out_prefix}_top{args.n_ligands}_mols.sdf') as w:
+    with Chem.SDWriter(f'{args.outdir}/{args.out_prefix}_top{args.n_ligands}_mols.sdf') as w:
         for ligname in score_data:
             fo.write(score_data[ligname]['line'])
             mol_idx = score_data[ligname]['mol_idx']
