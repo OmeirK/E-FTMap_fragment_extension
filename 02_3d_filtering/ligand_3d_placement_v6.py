@@ -3,15 +3,13 @@ Written by: Omeir Khan/Sergei Kotelnikov
 
 This script will generate 3D conformers for a given molecule,
 align it to a substructure specified by the --anchor_smarts,
-and then remove conformers that clash with the receptor atoms
-in --rec_pdb
+and then remove conformers that clash with the receptors in rec_dir
 
 v3: [X] Cluster poses and only save cluster centers
 v4: [X] Uhhhh I forgot to write what i changed :S
 v5: [X] Add an RMSD filter for poses that were generated
     [X] Add a parameter for number of conformers to generate
-v6: [X] Disable multi-receptor docking to simplify the inputs
-       for public use
+
 '''
 
 
@@ -26,8 +24,8 @@ from rdkit.Chem import AllChem, rdMolAlign
 from rdkit.ML.Cluster import Butina
 
 parser = argparse.ArgumentParser()
-parser.add_argument('--rec_pdb', '-r', help='Path to the receptor PDB file you want to dock to. Ensure that it is in the same frame of reference as the --template_lig that is provided')
-parser.add_argument('--template_lig', '-tl', help='Path to a .mol file containing coordinates of the template ligand/fragment to use for docking')
+parser.add_argument('--rec_dir', '-rd', help='Path to a directory with receptor PDB files you want to dock to')
+parser.add_argument('--template_dir', '-td', help='Path to a directory containing template mol files you want to align to')
 parser.add_argument('--anchor_smarts', '-as', help='SMARTS pattern for the anchor')
 parser.add_argument('--lig_smiles', '-ls', help='SMILES string for the ligand you want to dock')
 parser.add_argument('--lig_name', '-ln', help='Name of the ligand you are docking (default=lig)', default='lig')
@@ -36,6 +34,7 @@ parser.add_argument('--noRandCoord', '-nrc', help='Enable this flag to disable u
 parser.add_argument('--n_confs', '-nc', help='The number of conformers to generate for template-based docking (default=100)', default=100, type=int)
 parser.add_argument('--rmsd_cutoff', '-rc', help='The maximum RMSD a docked pose must have to the template ligand (default = 1.0)', default=1.0, type=float)
 parser.add_argument('--clash_cutoff', '-cc', help='The minimum distance a docked pose can be from the receptor in order to not clash (default = 1.5)', default=1.5, type=float)
+parser.add_argument('--num_threads', '-nt', help='Number of CPU threads to use for conformer generation and clash checking. 0 = use all available cores (default=1)', default=1, type=int)
 
 args = parser.parse_args()
 
@@ -99,8 +98,37 @@ def clusterization(mol, cid_list, cluster_radius):
     cluster_centers_cids = [cid_list[cluster[0]] for cluster in clusters]
     return cluster_centers_cids
 
-rec_pdb_files = [args.rec_pdb]
-ref_mol_files = [args.template_lig]
+# Faster version of clusterization() with the same output. The per-pair, per-mapping Python loop is
+# replaced by numpy operations over all conformer pairs at once; the arithmetic per pair and mapping
+# is unchanged (coords_j[match] - coords_i -> squared -> sum over xyz -> mean over atoms -> sqrt -> min over
+# mappings), and the pairs are produced in the same order, so the rmsmat handed to Butina is identical.
+def clusterization_v2(mol, cid_list, cluster_radius):
+    sym_mappings = [np.array(match, dtype=np.intp) for match in mol.GetSubstructMatches(mol, uniquify=False)]
+    rmsmat = []
+    size = len(cid_list)
+    if size > 1:
+        coords = np.array([mol.GetConformer(cid).GetPositions() for cid in cid_list]) # read every conformer once: (size, atoms, 3)
+        pair_i, pair_j = np.tril_indices(size, -1) # row-major (i, j < i), same order clusterization() appends to rmsmat
+        n_pairs = len(pair_i)
+        min_rmsds = np.empty(n_pairs)
+        chunk = max(1, 2000000 // (coords.shape[1] * 3)) # pairs per block, keeps temporary arrays small
+        for start in range(0, n_pairs, chunk):
+            stop = min(start + chunk, n_pairs)
+            coords_i = coords[pair_i[start:stop]]
+            coords_j = coords[pair_j[start:stop]]
+            best = None
+            for match in sym_mappings:
+                diff = coords_j[:, match, :] - coords_i
+                rmsd = np.sqrt(np.mean(np.sum(diff**2, axis=2), axis=1))
+                best = rmsd if best is None else np.minimum(best, rmsd)
+            min_rmsds[start:stop] = best
+        rmsmat = min_rmsds.tolist()
+    clusters = Butina.ClusterData(rmsmat, size, cluster_radius, isDistData=True, reordering=True)
+    cluster_centers_cids = [cid_list[cluster[0]] for cluster in clusters]
+    return cluster_centers_cids
+
+rec_pdb_files = glob.glob(f'{args.rec_dir}/*.pdb')
+ref_mol_files = glob.glob(f'{args.template_dir}/*.mol')
 smarts = args.anchor_smarts
 smiles = args.lig_smiles.split('.')[0]
 clash_dist = args.clash_cutoff
@@ -133,7 +161,7 @@ for rec_pdb_file in rec_pdb_files: # I guess we should keep minimizations with d
             #print(mapping)
             mol = Chem.AddHs(mol_)
             mol.SetProp('_Name', args.lig_name)
-            cids = AllChem.EmbedMultipleConfs(mol, numConfs=args.n_confs, coordMap=cmap, numThreads=1, useRandomCoords=args.noRandCoord)
+            cids = AllChem.EmbedMultipleConfs(mol, numConfs=args.n_confs, coordMap=cmap, numThreads=args.num_threads, useRandomCoords=args.noRandCoord)
             
             print(f'\t\t{len(cids)} poses generated')
             # Skip if no conformers were generated
@@ -155,7 +183,8 @@ for rec_pdb_file in rec_pdb_files: # I guess we should keep minimizations with d
             print(f'\t\t\t{len(noclash_cids)} conformers pass RMSD and clash filters!')
 
             # Cluster remaining conformers with an RMSD cutoff of 0.5
-            cluster_center_cids = clusterization(mol, noclash_cids, 0.5)
+            #cluster_center_cids = clusterization(mol, noclash_cids, 0.5)
+            cluster_center_cids = clusterization_v2(mol, noclash_cids, 0.5)
             
             print(f'\t\tSaving {len(cluster_center_cids)} clusters...')
             with Chem.SDWriter(sdf_file) as w:
