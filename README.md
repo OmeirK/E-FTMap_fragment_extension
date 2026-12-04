@@ -53,11 +53,12 @@
 
 ## Processing the 2D Screen
 
-   Typically, we recommend filtering 2D hits on the basis of their size and flexibility to control the size and complexity of extended moities.
+   Typically, we recommend filtering 2D hits on the basis of their size and flexibility to control the size and complexity of extended moieties.
    This step not only reduces the size of the 2D hits that need to be advanced to the more computationally expensive 3D stage, but also ensures that highly flexible ligands will not be modeled. In the context of template-based docking, large numbers of rotatable bonds can increase both computational cost and the likelihood of producing incorrect results.
    
-   For the sake of this example, we will sort hits to contain compounds with 0-25 heavy atoms and up to 5 new rotatble bonds. 
-   <b>NOTE</b>: In an prospective application, we recommend limiting the number of new rotatable bonds to 2:
+   For the sake of this example, we will sort hits to contain compounds with 0-25 heavy atoms and up to 5 new rotatable bonds.
+   
+   <b>NOTE:</b> In an prospective application, we recommend limiting the number of new rotatable bonds to 2:
    ```
    python3 01_2d_screening/util01_Py_collect_2d_screen_stats_v2.py -s=out-test/anchor_1/2d_stage_1.txt -od=out-test/anchor_1_sorted_2d_hits/
    ```
@@ -70,7 +71,7 @@
    
    After selecting a subset of 2D hits to advance, we can run 3D filtering to identify ligands that fit within the receptor pocket.
    
-   If it is your first time running the code, edit the following line in 02_3d_filtering/02_Py_run_3d_placement_v3_norandcoord.py to match your installation path:
+   If it is your first time running the code, edit the following line in ```02_3d_filtering/02_Py_run_3d_placement_v3_norandcoord.py``` to match your installation path:
    ```
    CMD_PATH='/projectnb/docking/omeir/E-FTMAP_molecular_stitching/git_repo/E-FTMap_fragment_extension/02_3d_filtering/'
    ```
@@ -100,7 +101,9 @@
    3) ```template_ligand_name```: The basename of the mol file used to anchor template-based docking
    4) ```smarts_mapping```: The ID number for the SMARTS pattern mapping used for docking. This is utilized when multiple approaches exist for anchoring the query compound to the template ligand.
 
-   Currently, the code supports the use of multiple receptor structures and multiple template ligands as inputs. However, the compute time of the 3D filtering stage will increase significantly.
+   All poses that pass 3D filters for each configuration are included in a single sdf file.
+
+   <b>Note:</b> Currently, the code supports the use of multiple receptor structures and multiple template ligands as inputs. However, the compute time of the 3D filtering stage will increase significantly.
 
 ## Scoring 3D poses
 
@@ -127,7 +130,7 @@
    #### (Optional) Consolidating output files
 
    Optionally, if you want to consolidate your score files, run the following command to
-   merge score sdf files prior to scoring:
+   merge your sdf files prior to scoring:
    ```
    python3 03_E-FTMap_scoring/00_Py_combine_sdf_files_v4.py -d=out-test/3d_stage_anchor_1/ -od=out-test/combined_sdfs
    ```
@@ -135,7 +138,7 @@
    Then score the results by pointing to ```-sd``` to ```out-test/combined_sdfs```
 
 
-   ### Comipile all scores and psoes
+   ### Compile all scores and poses
 
    Once all sdf files have been scored, compile the final results. In this stage, the top score for a given ```Enamine_ID``` is saved to the results tsv. Additionally, an sdf file with poses for the top N scoring hits are saved.
 
