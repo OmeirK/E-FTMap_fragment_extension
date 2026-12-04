@@ -9,6 +9,8 @@
    [E-FTMap web server](https://eftmap.bu.edu/). The protocol is designed to screen the 
    Enamine REAL library by default, however any custom chemical database can be used.
 
+   If you use the protocol, please cite [the JCIM publication](https://pubs.acs.org/jcisd8/article/doi/10.1021/acs.jcim.6c02836/5481130/Accelerating-Ultra-Large-Virtual-Screening-with?searchresult=1) which details the method.
+
    In this README, we walk through installing the required packages, and running the 
    pipeline on a small sample dataset.
 
